@@ -1,5 +1,7 @@
 # VXL-FPV 2207 — Simulador 3D & Montaje FPV 8-Bit
 
+**Demo online (GitHub Pages):** https://leopicatoste.github.io/vxl-fpv-8bit-sim/
+
 Simulador de dron FPV de 5" en **Three.js + TypeScript + Vite** con estética **8-Bit Hi-Res**, secuencia de montaje 3D cinemática (+220 piezas), física aerodinámica BEMT a **600 Hz** calibrada para **ACRO puro y drift**, sintetizador de audio 8-bit y un **Megapark urbano vivo de 600 m × 600 m**.
 
 ## Características principales
