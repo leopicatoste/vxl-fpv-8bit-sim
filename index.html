@@ -244,6 +244,25 @@
             <div id="gp-status" class="gp-status">
               Conecta un mando Xbox/PS5 o emisora FPV USB y mueve un stick
             </div>
+            <label class="ctrl-row">
+              <span>Perfil de Canales</span>
+              <select id="gp-map">
+                <option value="xbox_mode2" selected>Xbox / PS4 / PS5 (Modo 2)</option>
+                <option value="aetr">Emisora FPV (AETR · EdgeTX)</option>
+                <option value="taer">Emisora FPV (TAER · TBS/Spektrum)</option>
+                <option value="directinput">Mando USB Genérico (DirectInput)</option>
+              </select>
+            </label>
+            <div class="gp-checks">
+              <label><input id="gp-inv-thr" type="checkbox" checked /> Invertir Gas (↑/↓)</label>
+              <label><input id="gp-full-thr" type="checkbox" /> Rango Emisora (-1..1)</label>
+            </div>
+            <div class="gp-bars">
+              <div class="gp-bar-row"><span>GAS</span><div class="bar-track"><div id="gp-bar-thr" class="bar-fill"></div></div></div>
+              <div class="gp-bar-row"><span>GIRO</span><div class="bar-track"><div id="gp-bar-yaw" class="bar-fill"></div></div></div>
+              <div class="gp-bar-row"><span>PITCH</span><div class="bar-track"><div id="gp-bar-pitch" class="bar-fill"></div></div></div>
+              <div class="gp-bar-row"><span>ROLL</span><div class="bar-track"><div id="gp-bar-roll" class="bar-fill"></div></div></div>
+            </div>
           </div>
 
           <button id="btn-launch-from-cfg" class="pixel-btn accent start-cta" type="button">

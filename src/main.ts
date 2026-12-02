@@ -14,7 +14,7 @@ import { AssemblyDirector } from './sim/AssemblyDirector';
 import { RetroSoundEngine } from './audio/RetroSoundEngine';
 import { EngineeringConsole } from './ui/EngineeringConsole';
 import { MinimapHud } from './ui/MinimapHud';
-import { GamepadManager } from './input/GamepadManager';
+import { GamepadManager, TxChannelMap } from './input/GamepadManager';
 import { TrickDetector } from './sim/TrickDetector';
 import { RaceManager } from './sim/RaceManager';
 
@@ -639,10 +639,10 @@ class FpvSimulatorApp {
       overlay.classList.add('hidden');
       capRight.textContent = 'Mando';
       helpBox.innerHTML = `
-        <span><b>STICK IZQ</b> Gas y Giro</span>
+        <span><b>STICK IZQ (↑/↓)</b> Acelerar / Frenar · <b>(←/→)</b> Girar</span>
+        <span><b>R2 / L2</b> Turbo Gas / Freno</span>
         <span><b>STICK DER</b> Inclinar y Ladear</span>
-        <span><b>BOTÓN A / B</b> Armar · Reiniciar</span>
-        <span><b>C / L</b> Cámara · Clima</span>
+        <span><b>A / B / Y</b> Armar · Reiniciar · Modo</span>
       `;
     } else if (scheme === 'mouse') {
       btn.textContent = '[G] Control: Ratón';
@@ -773,6 +773,30 @@ class FpvSimulatorApp {
       this.physics.config.windSpeedMps = w;
       document.getElementById('out-wind')!.textContent = `${w} m/s`;
     });
+
+    // Gamepad Calibration Controls in Garaje
+    const gpMapSel = document.getElementById('gp-map') as HTMLSelectElement | null;
+    const gpInvThr = document.getElementById('gp-inv-thr') as HTMLInputElement | null;
+    const gpFullThr = document.getElementById('gp-full-thr') as HTMLInputElement | null;
+    if (gpMapSel && gpInvThr && gpFullThr) {
+      gpMapSel.value = this.gamepad.calibration.map;
+      gpInvThr.checked = this.gamepad.calibration.invertThrottle;
+      gpFullThr.checked = this.gamepad.calibration.fullRangeThrottle;
+
+      gpMapSel.addEventListener('change', () => {
+        this.gamepad.applyPreset(gpMapSel.value as TxChannelMap);
+        gpInvThr.checked = this.gamepad.calibration.invertThrottle;
+        gpFullThr.checked = this.gamepad.calibration.fullRangeThrottle;
+      });
+      gpInvThr.addEventListener('change', () => {
+        this.gamepad.calibration.invertThrottle = gpInvThr.checked;
+        this.gamepad.saveCalibration();
+      });
+      gpFullThr.addEventListener('change', () => {
+        this.gamepad.calibration.fullRangeThrottle = gpFullThr.checked;
+        this.gamepad.saveCalibration();
+      });
+    }
 
     document.getElementById('btn-launch-from-cfg')!.addEventListener('click', () => this.switchPhase('fly'));
 
@@ -929,6 +953,8 @@ class FpvSimulatorApp {
     });
   }
 
+  private gamepadBrakeEngaged = false;
+
   private updateFlightInputs(dt: number): void {
     const gp = this.gamepad.poll();
 
@@ -943,16 +969,38 @@ class FpvSimulatorApp {
       }
     }
 
+    // Sync Garaje calibration selects & live 4-channel preview bars
+    const gpMapSel = document.getElementById('gp-map') as HTMLSelectElement | null;
+    const gpInvThr = document.getElementById('gp-inv-thr') as HTMLInputElement | null;
+    const gpFullThr = document.getElementById('gp-full-thr') as HTMLInputElement | null;
+    if (gpMapSel && document.activeElement !== gpMapSel) {
+      gpMapSel.value = this.gamepad.calibration.map;
+    }
+    if (gpInvThr) gpInvThr.checked = this.gamepad.calibration.invertThrottle;
+    if (gpFullThr) gpFullThr.checked = this.gamepad.calibration.fullRangeThrottle;
+
+    const bThr = document.getElementById('gp-bar-thr');
+    const bYaw = document.getElementById('gp-bar-yaw');
+    const bPit = document.getElementById('gp-bar-pitch');
+    const bRol = document.getElementById('gp-bar-roll');
+    if (bThr && bYaw && bPit && bRol) {
+      bThr.style.width = `${Math.round((gp.connected ? gp.sticks.throttle : 0) * 100)}%`;
+      bYaw.style.width = `${Math.round(((gp.connected ? gp.sticks.yaw : 0) * 0.5 + 0.5) * 100)}%`;
+      bPit.style.width = `${Math.round(((gp.connected ? gp.sticks.pitch : 0) * 0.5 + 0.5) * 100)}%`;
+      bRol.style.width = `${Math.round(((gp.connected ? gp.sticks.roll : 0) * 0.5 + 0.5) * 100)}%`;
+    }
+
     if (gp.connected && this.phase === 'fly') {
-      const stickMoved =
-        Math.abs(gp.sticks.roll) > 0.15 ||
-        Math.abs(gp.sticks.pitch) > 0.15 ||
-        Math.abs(gp.sticks.yaw) > 0.15 ||
-        gp.sticks.throttle > 0.25;
-      if (stickMoved && this.controlScheme !== 'gamepad') {
+      if (gp.hasActiveInput && this.controlScheme !== 'gamepad') {
         this.applyControlScheme('gamepad');
         this.showSubAlert(`MANDO DETECTADO: ${gp.name}`, 2.0);
       }
+
+      // Auto-arm immediately when pushing throttle UP or squeezing R2/RT (just like [W] or Left Click!)
+      if (!this.physics.armed && gp.throttleIntent > 0.22) {
+        this.toggleArm(true);
+      }
+
       if (gp.armTogglePressed) this.toggleArm();
       if (gp.resetPressed) this.resetToCurrentSpawn();
       if (gp.modeCyclePressed) {
@@ -966,8 +1014,31 @@ class FpvSimulatorApp {
       this.sticks.yaw = gp.sticks.yaw;
       this.sticks.pitch = gp.sticks.pitch;
       this.sticks.roll = gp.sticks.roll;
+
+      // On Fixed-Wing Jet, pulling Left Stick DOWN or squeezing L2/LT engages airbrake cleanly while held!
+      if (this.physics.getAircraftSpec().kind === 'fixed_wing') {
+        if (gp.brakeActive && !this.gamepadBrakeEngaged) {
+          this.gamepadBrakeEngaged = true;
+          this.physics.airbrakeActive = true;
+          const btn = document.getElementById('btn-airbrake');
+          if (btn) {
+            btn.classList.add('active');
+            btn.textContent = '[X] Aerofreno: ON';
+          }
+        } else if (!gp.brakeActive && this.gamepadBrakeEngaged) {
+          this.gamepadBrakeEngaged = false;
+          this.physics.airbrakeActive = false;
+          const btn = document.getElementById('btn-airbrake');
+          if (btn) {
+            btn.classList.remove('active');
+            btn.textContent = '[X] Aerofreno: OFF';
+          }
+        }
+      }
+
       document.getElementById('mouse-gimbal-overlay')!.classList.add('hidden');
     } else {
+      this.gamepadBrakeEngaged = false;
       this.updateKeyboardAndMouseSticks(dt);
     }
 

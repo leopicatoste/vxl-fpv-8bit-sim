@@ -1905,3 +1905,40 @@ select {
   background: rgba(30, 22, 8, 0.9);
   box-shadow: 0 0 14px rgba(250, 204, 21, 0.35), 3px 3px 0 rgba(0, 0, 0, 0.55);
 }
+
+
+/* ================= GAMEPAD CALIBRATION & LIVE AXIS BARS ================= */
+.gp-checks {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--ivory-ink);
+}
+
+.gp-checks label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.gp-bars {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px 8px;
+}
+
+.gp-bar-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  color: var(--ivory-muted);
+}
+
+.gp-bar-row span {
+  width: 34px;
+  font-family: var(--font-pixel);
+  font-size: 9px;
+}
