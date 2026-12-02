@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VXL-FPV // Simulador 3D FPV & Jet 8-Bit</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Silkscreen:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+    <script type="module" crossorigin src="/vxl-fpv-8bit-sim/assets/index-EmdXnQdc.js"></script>
+    <link rel="stylesheet" crossorigin href="/vxl-fpv-8bit-sim/assets/index-0vVlFeEg.css">
+  </head>
+  <body>
+    <div id="app">
+      <!-- WebGL Viewport -->
+      <canvas id="sim-canvas"></canvas>
+
+      <!-- CRT Scanline + Impact Vignette + Portal Warp Flash overlays -->
+      <div id="crt-overlay" class="crt-overlay"></div>
+      <div id="impact-vignette" class="impact-vignette"></div>
+      <div id="portal-warp-flash" class="portal-warp-flash"></div>
+
+      <!-- ================= PANTALLA DE INICIO (DESBLOQUEA AUDIO 100% SINCRONIZADO) ================= -->
+      <div id="start-overlay" class="start-overlay">
+        <div class="start-card">
+          <div class="start-badge-row">
+            <span class="brand-badge large">FPV</span>
+            <div class="start-title-block">
+              <h1>VXL-FPV 3D</h1>
+              <p>SIMULADOR 8-BIT DE DRONES &amp; AVIÓN JET 6S</p>
+            </div>
+          </div>
+
+          <div class="start-fleet-pills">
+            <span>🟢 TinyWhoop 65mm</span>
+            <span>🟠 Dron 5" Freestyle</span>
+            <span>🔴 Avión Jet 6S</span>
+          </div>
+
+          <p class="start-hint">
+            Controles sencillos con <b>Ratón</b>, <b>Teclado</b> o <b>Mando/Emisora USB</b>.<br />
+            Pulsa Iniciar para ver el ensamblaje 3D con audio sincronizado.
+          </p>
+
+          <button id="btn-start-sim" class="pixel-btn accent start-cta" type="button">
+            ▶ INICIAR SIMULADOR
+          </button>
+        </div>
+      </div>
+
+      <!-- ================= PANTALLA DE MONTAJE CINEMÁTICO (CON AUDIO SINCRONIZADO) ================= -->
+      <div id="loading-overlay" class="loading-overlay hidden">
+        <div class="loading-top-badge">
+          <span class="brand-badge">5"</span>
+          <div class="loading-title-stack">
+            <h1>ENSAMBLANDO DRON 5" 6S...</h1>
+            <p>CHASIS CARBONO · MOTORES 2207 · SOLDADURA LÁSER · BETAFLIGHT 4.5</p>
+          </div>
+        </div>
+
+        <div class="loading-bottom-card">
+          <div class="loading-meta-row">
+            <strong id="loading-stage-name">ENSAMBLANDO CHASIS CARBONO 3K...</strong>
+            <span id="loading-parts-count">0 / 240 PIEZAS</span>
+            <b id="loading-pct">0%</b>
+          </div>
+          <div class="loading-bar-track">
+            <div id="loading-bar-fill" class="loading-bar-fill"></div>
+          </div>
+          <div class="loading-footer-row">
+            <span id="loading-cli-line" class="loading-cli-line">[SYS] Iniciando ensamblaje automatizado...</span>
+            <button id="btn-skip-loading" class="pixel-btn accent small" type="button">
+              Saltar a Vuelo ▶▶
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TOP BAR LIMPIA -->
+      <header id="topbar" class="topbar hidden">
+        <div class="brand-block">
+          <span id="brand-badge-txt" class="brand-badge">5"</span>
+          <div class="brand-titles">
+            <h1 id="brand-title-txt">DRON 5" FREESTYLE</h1>
+            <p id="subtitle-status">Modo Fácil · Estabilizado</p>
+          </div>
+        </div>
+
+        <nav class="mode-tabs" aria-label="Fase del simulador">
+          <button id="tab-build" class="tab-btn" type="button">1. Montaje 3D</button>
+          <button id="tab-config" class="tab-btn" type="button">2. Garaje</button>
+          <button id="tab-fly" class="tab-btn cta-fly active" type="button">3. Volar</button>
+        </nav>
+
+        <div class="toolbar-actions">
+          <button id="btn-atmosphere" class="pixel-btn small" type="button" title="Cambiar hora / clima ([L])">
+            ☀ Día
+          </button>
+          <button id="btn-audio" class="pixel-btn small" type="button" title="Activar/Silenciar audio">
+            Audio: ON
+          </button>
+        </div>
+      </header>
+
+      <!-- ================= MODO 1: MONTAJE PIEZA A PIEZA ================= -->
+      <aside id="panel-build" class="side-panel left-panel hidden">
+        <div class="panel-header">
+          <h2>Montaje del Dron</h2>
+          <span id="build-progress-text" class="step-counter">Paso 1 / 11</span>
+        </div>
+
+        <ol id="step-list" class="step-list"></ol>
+
+        <div class="part-detail-box">
+          <h3 id="part-title">Chasis Carbono 5" True-X</h3>
+          <p id="part-desc">
+            Placa base de fibra de carbono 3K con brazos de 5mm para absorber vibraciones.
+          </p>
+          <div class="spec-grid">
+            <div class="spec-cell">
+              <span class="spec-label">Masa</span>
+              <strong id="spec-mass">120 g</strong>
+            </div>
+            <div class="spec-cell">
+              <span class="spec-label">Empuje / Peso</span>
+              <strong id="spec-twr">0.0 : 1</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="explode-row">
+          <label for="slider-explode">Vista explosionada</label>
+          <input id="slider-explode" type="range" min="0" max="100" value="0" />
+        </div>
+      </aside>
+
+      <!-- CONSOLA DE MONTAJE (DERECHA SOLO EN MONTAJE) -->
+      <aside id="panel-eng-console" class="side-panel right-panel hidden">
+        <div class="panel-header">
+          <h2>Diagnóstico &amp; Osciloscopio</h2>
+          <span id="eng-scope-mode" class="firmware-tag">CAD // OK</span>
+        </div>
+
+        <div class="scope-frame">
+          <canvas id="eng-oscilloscope" width="276" height="92"></canvas>
+          <div class="scope-legend">
+            <span class="leg-gold">■ Setpoint</span>
+            <span class="leg-cyan">■ Gyro</span>
+            <span class="leg-mint">■ Estado OK</span>
+          </div>
+        </div>
+
+        <div class="flash-progress-box">
+          <div class="flash-header">
+            <span id="eng-flash-label">ENSAMBLAJE TOTAL: 0%</span>
+          </div>
+          <div class="bar-track flash-track">
+            <div id="eng-flash-fill" class="bar-fill flash-fill"></div>
+          </div>
+        </div>
+
+        <div id="eng-cli-log" class="cli-terminal" aria-live="polite"></div>
+      </aside>
+
+      <!-- ETIQUETA FLOTANTE 3D -->
+      <div id="callout-3d" class="callout-3d hidden">
+        <div class="callout-dot"></div>
+        <div class="callout-box">
+          <strong id="callout-title">TRUE-X 225MM 3K</strong>
+          <span id="callout-spec">Brazos 5mm · Clamp sándwich</span>
+        </div>
+      </div>
+
+      <!-- Barra inferior en Modo Montaje -->
+      <div id="build-transport" class="bottom-bar hidden">
+        <button id="btn-prev-step" class="pixel-btn" type="button">◀ Anterior</button>
+        <button id="btn-play-build" class="pixel-btn primary" type="button">⏸ Pausar</button>
+        <button id="btn-next-step" class="pixel-btn" type="button">Siguiente ▶</button>
+        <button id="btn-replay-step" class="pixel-btn" type="button">↻ Repetir</button>
+        <button id="btn-quick-fly" class="pixel-btn accent" type="button">Ir a Volar ▶▶</button>
+      </div>
+
+      <!-- ================= MODO 2: GARAJE SIMPLE Y CLARO ================= -->
+      <aside id="panel-config" class="side-panel config-panel hidden">
+        <div class="panel-header">
+          <h2>Garaje &amp; Ajustes Rápidos</h2>
+          <span class="firmware-tag">3 AERONAVES</span>
+        </div>
+
+        <div class="config-scroll">
+          <div class="config-group">
+            <h3>1. Elige tu Aeronave</h3>
+            <div class="fleet-cards">
+              <button id="card-tinywhoop_65" class="fleet-card" type="button">
+                <strong>TinyWhoop 65mm</strong>
+                <span>Muy fácil · Con protectores</span>
+              </button>
+              <button id="card-quad5_freestyle" class="fleet-card active" type="button">
+                <strong>Dron 5" Freestyle</strong>
+                <span>Potente · Acrobático 6S</span>
+              </button>
+              <button id="card-plane_jet" class="fleet-card" type="button">
+                <strong>✈ Avión Jet 6S</strong>
+                <span>Rápido (>245 km/h) · Controlable</span>
+              </button>
+            </div>
+            <p id="cfg-aircraft-desc" class="helper-copy">
+              El clásico cuadricóptero 5" de fibra de carbono 6S.
+            </p>
+          </div>
+
+          <div class="config-group">
+            <h3>2. Estilo y Ajustes de Vuelo</h3>
+            <label class="ctrl-row">
+              <span>Color / Pintura</span>
+              <select id="cfg-livery">
+                <option value="tamiya_orange">Naranja Tamiya</option>
+                <option value="cyber_neon">Cyber Neón</option>
+                <option value="stealth_carbon">Carbono Stealth</option>
+                <option value="topgun_gold">Dorado Top Gun</option>
+                <option value="sakura_drift">Sakura Rosa</option>
+              </select>
+            </label>
+            <label class="ctrl-row">
+              <span>Agilidad / Sensibilidad</span>
+              <input id="cfg-rates" type="range" min="280" max="900" step="20" value="650" />
+              <output id="out-rates">650 °/s</output>
+            </label>
+            <label class="ctrl-row">
+              <span>Ángulo de Cámara</span>
+              <input id="cfg-cam-tilt" type="range" min="0" max="45" step="5" value="25" />
+              <output id="out-cam-tilt">25°</output>
+            </label>
+            <label class="ctrl-row">
+              <span>Viento</span>
+              <input id="cfg-wind" type="range" min="0" max="12" step="1" value="1" />
+              <output id="out-wind">1 m/s</output>
+            </label>
+          </div>
+
+          <div class="config-group">
+            <h3>3. Mando / Emisora USB (Opcional)</h3>
+            <div id="gp-status" class="gp-status">
+              Conecta un mando Xbox/PS5 o emisora FPV USB y mueve un stick
+            </div>
+            <label class="ctrl-row">
+              <span>Perfil de Canales</span>
+              <select id="gp-map">
+                <option value="xbox_mode2" selected>Xbox / PS4 / PS5 (Modo 2)</option>
+                <option value="aetr">Emisora FPV (AETR · EdgeTX)</option>
+                <option value="taer">Emisora FPV (TAER · TBS/Spektrum)</option>
+                <option value="directinput">Mando USB Genérico (DirectInput)</option>
+              </select>
+            </label>
+            <div class="gp-checks">
+              <label><input id="gp-inv-thr" type="checkbox" checked /> Invertir Gas (↑/↓)</label>
+              <label><input id="gp-full-thr" type="checkbox" /> Rango Emisora (-1..1)</label>
+            </div>
+            <div class="gp-bars">
+              <div class="gp-bar-row"><span>GAS</span><div class="bar-track"><div id="gp-bar-thr" class="bar-fill"></div></div></div>
+              <div class="gp-bar-row"><span>GIRO</span><div class="bar-track"><div id="gp-bar-yaw" class="bar-fill"></div></div></div>
+              <div class="gp-bar-row"><span>PITCH</span><div class="bar-track"><div id="gp-bar-pitch" class="bar-fill"></div></div></div>
+              <div class="gp-bar-row"><span>ROLL</span><div class="bar-track"><div id="gp-bar-roll" class="bar-fill"></div></div></div>
+            </div>
+          </div>
+
+          <button id="btn-launch-from-cfg" class="pixel-btn accent start-cta" type="button">
+            ▶ ¡DESPEGAR AHORA!
+          </button>
+        </div>
+      </aside>
+
+      <!-- ================= MODO 3: HUD DE VUELO LIMPIO E INTUITIVO ================= -->
+      <div id="flight-hud" class="flight-hud hidden">
+        <!-- 3D Next-Gate Waypoint Indicator -->
+        <div id="osd-gate-arrow" class="osd-gate-arrow hidden">
+          <span id="osd-gate-chevron" class="gate-chevron">▲</span>
+          <b id="osd-gate-dist">GATE 1 · 24m</b>
+        </div>
+
+        <!-- 3D Dimensional Portal Waypoint Indicator -->
+        <div id="osd-portal-arrow" class="osd-portal-arrow hidden">
+          <span id="osd-portal-chevron" class="portal-chevron">◆</span>
+          <b id="osd-portal-dist">PORTAL APEX · 220m</b>
+        </div>
+
+        <!-- Trick Popup Banner -->
+        <div id="osd-trick-box" class="osd-trick-box hidden">
+          <div class="trick-top">
+            <span id="osd-trick-name">POWERLOOP 360°</span>
+            <b id="osd-trick-combo">×2</b>
+          </div>
+          <div class="trick-bar-track"><div id="osd-trick-bar" class="trick-bar-fill"></div></div>
+          <div class="trick-score-row">
+            <span id="osd-trick-pts">+450</span>
+            <b id="osd-total-score">SCORE: 0</b>
+          </div>
+        </div>
+
+        <!-- Virtual Analog Mouse Gimbal Overlay -->
+        <svg id="mouse-gimbal-overlay" class="mouse-gimbal-overlay hidden" aria-hidden="true">
+          <circle id="mg-ring" cx="50%" cy="50%" r="140" class="mg-ring" />
+          <circle id="mg-deadzone" cx="50%" cy="50%" r="12" class="mg-deadzone" />
+          <line id="mg-tether" x1="50%" y1="50%" x2="50%" y2="50%" class="mg-tether" />
+          <rect id="mg-pip" x="50%" y="50%" width="10" height="10" class="mg-pip" />
+        </svg>
+
+        <!-- Clean FPV Crosshair & Horizon -->
+        <div id="osd-reticle" class="osd-reticle">
+          <div id="osd-horizon" class="osd-horizon-line"></div>
+          <div class="osd-center-mark">+</div>
+          <div class="osd-side-readout left"><span id="osd-thr-pct">GAS 0%</span></div>
+          <div class="osd-side-readout right"><span id="osd-pitch-deg">0°</span></div>
+        </div>
+
+        <!-- Status & Notification Banners -->
+        <div id="osd-alert" class="osd-alert">PULSA [W] O [CLICK IZQ] PARA DESPEGAR</div>
+        <div id="osd-subalert" class="osd-subalert hidden"></div>
+
+        <!-- Left Compact Card: Essential Flight Info + GPS Minimap -->
+        <div class="hud-card hud-aero compact-card">
+          <div class="tele-row"><span>Velocidad</span><strong id="tele-speed">0 km/h</strong></div>
+          <div class="tele-row"><span>Altitud</span><strong id="tele-alt">0.0 m</strong></div>
+          <div class="tele-row"><span>Batería</span><strong id="tele-volts">25.2 V</strong></div>
+          <div class="tele-row"><span>Zona</span><strong id="tele-zone" class="tag-clean">AERÓDROMO</strong></div>
+          <div id="minimap-box" class="minimap-box">
+            <div class="minimap-hdr"><span id="minimap-world-lbl">MEGAPARK GPS</span><b id="tele-mode-badge">FÁCIL</b></div>
+            <canvas id="minimap-canvas" width="216" height="118"></canvas>
+          </div>
+        </div>
+
+        <!-- Right Compact Card: Race & Score -->
+        <div class="hud-card hud-power compact-card">
+          <div class="hud-title">Circuito &amp; Puntos</div>
+          <div class="tele-row"><span>Gates</span><strong id="tele-gates">0 / 16</strong></div>
+          <div class="tele-row"><span>Tiempo</span><strong id="tele-timer">00.0 s</strong></div>
+          <div class="tele-row"><span>Mejor Vuelta</span><strong id="tele-pb" class="tag-clean">--.- s</strong></div>
+          <div class="tele-row"><span>Puntos Trucos</span><strong id="tele-score" class="tag-warn">0 pts</strong></div>
+        </div>
+
+        <!-- Clean, Beginner-Friendly Bottom Bar -->
+        <div class="flight-bottom">
+          <div class="flight-switches">
+            <div class="switch-group">
+              <button id="craft-whoop" class="chip-btn" type="button">TinyWhoop</button>
+              <button id="craft-5inch" class="chip-btn active" type="button">Dron 5"</button>
+              <button id="craft-jet" class="chip-btn jet-btn" type="button">✈ Avión Jet</button>
+              <span class="switch-sep"></span>
+              <button id="fmode-angle" class="chip-btn active" type="button">[1] Fácil</button>
+              <button id="fmode-horizon" class="chip-btn" type="button">[2] Medio</button>
+              <button id="fmode-acro" class="chip-btn" type="button">[3] Acro Pro</button>
+            </div>
+            <div class="switch-group">
+              <button id="btn-cam-mode" class="chip-btn active" type="button">[C] Cám: 3ª Persona</button>
+              <button id="btn-ctrl-mode" class="chip-btn active" type="button">[G] Control: Ratón</button>
+              <button id="btn-spawn-cycle" class="chip-btn" type="button">[P] Lugar: Aeródromo</button>
+              <button id="btn-portal-warp" class="chip-btn portal-btn" type="button">[M] 🌀 Portal Apex</button>
+              <button id="btn-airbrake" class="chip-btn hidden" type="button">[X] Aerofreno: OFF</button>
+              <button id="btn-reset-drone" class="chip-btn" type="button">[R] Reiniciar</button>
+            </div>
+          </div>
+
+          <div class="sticks-widget" aria-label="Sticks de vuelo">
+            <div class="gimbal-box thr-box">
+              <div class="thr-track-fill" id="stick-thr-bar"></div>
+              <div class="gimbal-cross-h"></div>
+              <div class="gimbal-cross-v"></div>
+              <div id="stick-left" class="gimbal-dot"></div>
+              <span id="caption-left" class="gimbal-caption">W · Q/E</span>
+            </div>
+            <div class="gimbal-box">
+              <div class="gimbal-cross-h"></div>
+              <div class="gimbal-cross-v"></div>
+              <div id="stick-right" class="gimbal-dot"></div>
+              <span id="caption-right" class="gimbal-caption">Ratón</span>
+            </div>
+          </div>
+
+          <div id="key-help-box" class="key-help compact-help">
+            <span><b>W / CLICK IZQ</b> Despegar y Acelerar</span>
+            <span><b>RATÓN (o FLECHAS)</b> Inclinar y Girar</span>
+            <span><b>SHIFT / CLICK DER</b> Turbo 100%</span>
+            <span><b>C / R / L</b> Cámara · Reset · Clima</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </body>
+</html>
